@@ -1,6 +1,7 @@
 Revision history for OpenAPI-Modern
 
 {{$NEXT}}
+          - add --version option to openapi-validate
 
 0.153     2026-11-12 18:39:56Z
           - updated bundled schemas for OAS versions 3.1, 3.2 to their latest
