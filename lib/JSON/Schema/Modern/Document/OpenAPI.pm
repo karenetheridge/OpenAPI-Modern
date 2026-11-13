@@ -86,7 +86,7 @@ has path_templates => (
 
 has defaults => (
   is => 'rwp',
-  isa => Map[json_pointer_type, Any],
+  isa => Map[json_pointer_type() => Any],
   lazy => 1,
   default => sub { {} },
 );
