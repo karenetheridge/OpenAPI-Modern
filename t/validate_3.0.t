@@ -139,6 +139,50 @@ components:
             attribute: true
         - xml:
             wrapped: true
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+          anyOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
   responses:
     responseA:
       description: ''    # only required up to 3.1
@@ -201,6 +245,39 @@ components:
             attribute: true
         - xml:
             wrapped: true
+        - minLength: 1
+          $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          $ref: 'http://example.com/api#/components/schemas/Pet'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+        - minLength: 1
+          allOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
+        - minLength: 1
+          allOf:
+            - $ref: 'http://example.com/api#/components/schemas/Pet1'
+            - $ref: 'http://example.com/api#/components/schemas/Pet2'
+          oneOf:
+            - minLength: 2
+            - $ref: 'http://example.com/api#/components/schemas/Pet3'
   responses:
     responseA:
       description: ''    # only required up to 3.1

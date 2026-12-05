@@ -776,7 +776,7 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
       }
     }
 
-    foreach my $schema_path ($self->get_entity_locations('schema')) {
+    foreach my $schema_path (sort { length $b <=> length $a || $a cmp $b } $self->get_entity_locations('schema')) {
       my $subschema = $new_doc->get($schema_path);
       next if ref $subschema ne 'HASH';
 
@@ -799,6 +799,38 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
         elsif ($subschema->{format} eq 'base64') {
           $subschema->{contentEncoding} = 'base64';
           delete $subschema->{format};
+        }
+      }
+
+      # a wrapper around $ref is no longer needed: promote to the containing schema, or
+      # wrap it in a (possibly-already-existing) allOf with sibling $refs
+      foreach my $applicator (qw(allOf anyOf oneOf)) {
+        if (exists $subschema->{$applicator} and $subschema->{$applicator}->@* == 1
+              and keys($subschema->{$applicator}[0]->%*) == 1
+              and ($subschema->{$applicator}[0]->%*)[0] eq '$ref') {
+          if (exists $subschema->{'$ref'}) {
+            if (exists $subschema->{allOf}) {
+              push $subschema->{allOf}->@*,
+                { '$ref' => delete $subschema->{'$ref'} },
+                { '$ref' => $subschema->{$applicator}[0]{'$ref'} };
+            }
+            else {
+              $subschema->{allOf} = [
+                { '$ref' => delete $subschema->{'$ref'} },
+                { '$ref' => $subschema->{$applicator}[0]{'$ref'} },
+              ];
+            }
+          }
+          else {
+            if ($applicator ne 'allOf' and exists $subschema->{allOf}
+                and grep +(exists $_->{'$ref'}), $subschema->{allOf}->@*) {
+              push $subschema->{allOf}->@*, { '$ref' => $subschema->{$applicator}[0]{'$ref'} };
+            }
+            else {
+              $subschema->{'$ref'} = $subschema->{$applicator}[0]{'$ref'};
+            }
+          }
+          delete $subschema->{$applicator};
         }
       }
     }
