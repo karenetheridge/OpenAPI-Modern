@@ -733,7 +733,9 @@ sub validate ($class, %args) {
 }
 
 sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
-  croak 'cannot upgrade an invalid document' if $self->errors;
+  croak 'cannot upgrade an invalid document:', "\n",
+      JSON::Schema::Modern::Result->new(errors => [ $self->errors ])
+    if $self->errors;
 
   croak 'new openapi version must be a dotted tuple or triple'
     if $to_version !~ /^(3\.\d+)(?:\.\d+)?\z/a;
