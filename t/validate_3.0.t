@@ -130,6 +130,7 @@ components:
           nullable: true
           format: binary
         - nullable: false
+        - nullable: true
         - type: string
           format: base64
         - enum: [ foo ]
@@ -236,6 +237,7 @@ components:
           type: [ string, 'null' ]
           contentMediaType: application/octet-stream
         - {}
+        - {}
         - type: string
           contentEncoding: base64
         - const: foo
@@ -306,7 +308,7 @@ YAML
   my $expected_schema_3_2 = clone($schema_3_1);
   $expected_schema_3_2->{openapi} = SUPPORTED_OAD_VERSIONS->[-1];
   delete $expected_schema_3_2->{components}{responses}{responseA}{description};
-  splice $expected_schema_3_2->{components}{schemas}{my_schema}{anyOf}->@*, 5, 3,
+  splice $expected_schema_3_2->{components}{schemas}{my_schema}{anyOf}->@*, 6, 3,
     { examples => [ 'hello there' ] },
     { xml => { nodeType => 'attribute' } },
     { xml => { nodeType => 'element' } };
