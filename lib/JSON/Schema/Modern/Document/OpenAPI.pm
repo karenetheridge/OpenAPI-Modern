@@ -412,6 +412,14 @@ sub traverse ($self, $evaluator, $config_override = {}) {
     : die
   ) foreach @bad_3_0_paths;
 
+  # v3.0.4 §4.7.1.1: ""All the fixed fields declared above are objects that MUST use
+  # keys that match the regular expression: ^[a-zA-Z0-9\.\-_]+$."
+  foreach my $component (sort keys(($schema->{components}//{})->%*)) {
+    ()= E({ %$state, keyword_path => '/components/'.$component.'/'.$_ },
+        '%s component name "%s" does not match required syntax', $component =~ s/s\z//r, $_)
+      foreach sort grep !/^[a-zA-Z0-9._-]+\z/, keys(($schema->{components}{$component}//{})->%*);
+  }
+
   # v3.2.0 §4.8.1, "Patterned Fields": "When matching URLs, concrete (non-templated) paths would be
   # matched before their templated counterparts."
 

@@ -1355,6 +1355,33 @@ openapi: 3.0.4
 info:
   title: Test API
   version: 1.2.3
+paths: {}
+components:
+  schemas:
+    'Pet Owner': {}
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/Pet Owner',
+        absoluteKeywordLocation => 'foo/api.json#/components/schemas/Pet%20Owner',
+        error => 'schema component name "Pet Owner" does not match required syntax',
+      },
+    ],
+    'bad component names are reported',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'foo/api.json',
+    evaluator => $js = JSON::Schema::Modern->new(strict => 1),
+    schema => decode_yaml(<<'YAML'));
+openapi: 3.0.4
+info:
+  title: Test API
+  version: 1.2.3
 components:
   schemas:
     schema0:
