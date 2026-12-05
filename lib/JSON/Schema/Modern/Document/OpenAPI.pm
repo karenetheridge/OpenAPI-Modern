@@ -267,7 +267,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
   # evaluate the document against its metaschema to find any errors, to identify all schema
   # resources within to add to the global resource index, and to extract all operationIds
-  my (@json_schema_paths, @operation_id_paths, %bad_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @bad_3_0_paths, @references, @encodings);
+  my (@json_schema_paths, @operation_id_paths, %adjacent_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @bad_3_0_paths, @references, @encodings);
   my $result = $evaluator->evaluate(
     $schema, $self->metaschema_uri,
     {
@@ -364,7 +364,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
           if (($entity//'') eq 'path-item' and exists $data->{'$ref'}) {
             my %path_item = $data->%*;
             delete @path_item{qw(summary description $ref)};
-            $bad_path_item_refs{$state->{data_path}} = join(', ', sort keys %path_item) if keys %path_item;
+            $adjacent_path_item_refs{$state->{data_path}} = join(', ', sort keys %path_item) if keys %path_item;
           }
 
           return 1;
@@ -459,9 +459,9 @@ sub traverse ($self, $evaluator, $config_override = {}) {
     $seen_path{$normalized} = $path;
   }
 
-  foreach my $path_item (sort keys %bad_path_item_refs) {
+  foreach my $path_item (sort keys %adjacent_path_item_refs) {
     ()= E({ %$state, keyword_path => $path_item },
-      'invalid keywords used adjacent to $ref in a path-item: %s', $bad_path_item_refs{$path_item});
+      'invalid keywords used adjacent to $ref in a path-item: %s', $adjacent_path_item_refs{$path_item});
   }
 
   my (%seen_url, %seen_name); # indexed by servers object

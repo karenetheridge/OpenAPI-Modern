@@ -1382,6 +1382,32 @@ openapi: 3.0.4
 info:
   title: Test API
   version: 1.2.3
+paths:
+  /foo:
+    $ref: '#frag\ment'
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => jsonp(qw(/paths /foo $ref)),
+        absoluteKeywordLocation => 'foo/api.json#'.jsonp(qw(/paths /foo $ref)),
+        error => 'path-item target "foo/api.json#frag%5Cment" is a non-existent location',
+      },
+    ],
+    'invalid path-item $refs are reported',
+  );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'foo/api.json',
+    evaluator => $js = JSON::Schema::Modern->new(strict => 1),
+    schema => decode_yaml(<<'YAML'));
+openapi: 3.0.4
+info:
+  title: Test API
+  version: 1.2.3
 components:
   schemas:
     schema0:
