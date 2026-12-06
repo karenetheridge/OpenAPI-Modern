@@ -830,6 +830,7 @@ sub _traverse_schema ($self, $state) {
     initial_schema_uri => canonical_uri($state),
     traversed_keyword_path => $state->{traversed_keyword_path}.$state->{keyword_path},
     metaschema_uri => $state->{json_schema_dialect},  # can be overridden with the '$schema' keyword
+    state => { oas_version => $self->oas_version },
   });
 
   push $state->{errors}->@*, $subschema_state->{errors}->@*;

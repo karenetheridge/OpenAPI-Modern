@@ -155,16 +155,33 @@ sub _traverse_keyword_xml ($class, $schema, $state) {
 
   my $valid = 1;
 
-  foreach my $field (qw(nodeType name namespace prefix)) {
+  foreach my $field (qw(name namespace prefix), ($state->{oas_version}//0) >= '3.2' ? 'nodeType' : ()) {
     next if not exists $schema->{$state->{keyword}}{$field};
-    $valid = E($state, '%s is not a string', $field)
-      if not is_type('string', $schema->{$state->{keyword}}{$field});
+    if (not is_type('string', $schema->{$state->{keyword}}{$field})) {
+      $valid = E({ %$state, _keyword_path_suffix => $field }, '%s is not a string', $field)
+    }
+    elsif ($field eq 'nodeType') {
+      $valid = E({ %$state, _keyword_path_suffix => 'nodeType' }, 'value does not match allowed values')
+        if not elem($schema->{$state->{keyword}}{nodeType}, [qw(element attribute text cdata none)]);
+    }
   }
 
   foreach my $field (qw(attribute wrapped)) {
     next if not exists $schema->{$state->{keyword}}{$field};
-    $valid = E($state, '%s is not a boolean', $field)
+    $valid = E({ %$state, _keyword_path_suffix => $field }, '%s is not a boolean', $field)
       if not is_type('boolean', $schema->{$state->{keyword}}{$field});
+
+    $valid = E({ %$state, _keyword_path_suffix => $field }, 'value should not be present when nodeType is present')
+      if ($state->{oas_version}//0) >= '3.2' and exists $schema->{$state->{keyword}}{nodeType};
+  }
+
+  $valid = assert_format({ %$state, _keyword_path_suffix => 'namespace' }, 'uri', $schema->{$state->{keyword}}{namespace})
+    if exists $schema->{$state->{keyword}}{namespace};
+
+  foreach my $field (keys $schema->{$state->{keyword}}->%*) {
+    next if $field =~ /^x-/
+      or elem($field, [qw(name namespace prefix attribute wrapped), ($state->{oas_version}//99) >= '3.2' ? 'nodeType' : ()]);
+    $valid = E({ %$state, _keyword_path_suffix => $field }, 'property is not permitted');
   }
 
   return $valid;
