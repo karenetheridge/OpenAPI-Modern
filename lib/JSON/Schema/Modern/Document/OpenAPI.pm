@@ -780,10 +780,9 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
       my $subschema = $new_doc->get($schema_path);
       next if ref $subschema ne 'HASH';
 
-      if (exists $subschema->{nullable}) {
-        $subschema->{type} = [ $subschema->{type}, 'null' ]
-          if delete $subschema->{nullable} and exists $subschema->{type};
-      }
+      # note that 'nullable' is ignored when there is no adjacent 'type'
+      $subschema->{type} = [ $subschema->{type}, 'null' ]
+        if delete $subschema->{nullable} and exists $subschema->{type};
 
       $subschema->{const} = (delete $subschema->{enum})->[0]
         if exists $subschema->{enum} and $subschema->{enum}->@* == 1;
