@@ -39,36 +39,35 @@ sub _traverse_keyword_discriminator ($class, $schema, $state) {
   my $valid = 1;
 
   # "the discriminator field MUST be a required field"
-  $valid = E($state, 'missing required property "propertyName"')
-    if not exists $schema->{discriminator}{propertyName};
-
-  $valid = E({ %$state, _keyword_path_suffix => 'propertyName' }, 'discriminator propertyName is not a string')
-    if not is_type('string', $schema->{discriminator}{propertyName});
+  if (not exists $schema->{discriminator}{propertyName}) {
+    $valid = E($state, 'missing required property "propertyName"');
+  }
+  elsif (not is_type('string', $schema->{discriminator}{propertyName})) {
+    $valid = E({ %$state, _keyword_path_suffix => 'propertyName' }, 'discriminator propertyName is not a string')
+  }
 
   # defaultMapping was added in 3.2.0
-  $valid = E({ %$state, _keyword_path_suffix => 'defaultMapping' }, 'discriminator defaultMapping is not a string')
-    if exists $schema->{discriminator}{defaultMapping}
-      and not is_type('string', $schema->{discriminator}{defaultMapping});
+  $valid = E({ %$state, _keyword_path_suffix => 'defaultMapping' }, 'defaultMapping is not a string')
+    if ($state->{oas_version}//0) >= 3.2
+      and exists $schema->{$state->{keyword}}{defaultMapping}
+      and not is_type('string', $schema->{$state->{keyword}}{defaultMapping});
 
   if (exists $schema->{discriminator}{mapping}) {
-    return if not assert_keyword_type({ %$state, _keyword_path_suffix => 'mapping' }, $schema, 'object');
-    return E({ %$state, _keyword_path_suffix => 'mapping' }, 'discriminator mapping is not an object ')
-      if not is_type('object', $schema->{discriminator}{mapping});
-
-    foreach my $mapping_key (sort keys $schema->{discriminator}{mapping}->%*) {
-      my $uri = $schema->{discriminator}{mapping}{$mapping_key};
-      $valid = E({ %$state, _keyword_path_suffix => [ 'mapping', $mapping_key ] }, 'discriminator mapping value for "%s" is not a string', $mapping_key)
-        if not is_type('string', $uri);
+    if (not is_type('object', $schema->{discriminator}{mapping})) {
+      $valid = E({ %$state, _keyword_path_suffix => 'mapping' }, 'mapping is not an object ')
+    }
+    else {
+      foreach my $mapping_key (sort keys $schema->{discriminator}{mapping}->%*) {
+        $valid = E({ %$state, _keyword_path_suffix => [ 'mapping', $mapping_key ] }, 'mapping value for "%s" is not a string', $mapping_key)
+          if not is_type('string', $schema->{discriminator}{mapping}{$mapping_key});
+      }
     }
   }
 
-  # do our best to figure out what OAS version we're checking against
-  my ($oas_version) = $state->{metaschema_uri} =~ m{/oas/(\d+\.\d+)/}a;
-
   foreach my $keyword (keys $schema->{discriminator}->%*) {
     next if $keyword =~ /^x-/
-      or elem($keyword, [qw(propertyName mapping), ($oas_version//3.999) >= '3.2' ? 'defaultMapping' : ()]);
-    $valid = E({ %$state, _keyword_path_suffix => $keyword }, 'unevaluated property is not permitted');
+      or elem($keyword, [qw(propertyName mapping), ($state->{oas_version}//0) >= 3.2 ? 'defaultMapping' : ()]);
+    $valid = E({ %$state, _keyword_path_suffix => $keyword }, 'property is not permitted');
   }
 
   return $valid;

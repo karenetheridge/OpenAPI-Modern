@@ -1,6 +1,8 @@
 Revision history for OpenAPI-Modern
 
 {{$NEXT}}
+          - improved syntax checking of the "discriminator", "examples",
+            "externalDocs" and "xml" keywords
 
 0.155     2026-12-14 01:10:07Z
           - fix a syntax issue seen on older perls
