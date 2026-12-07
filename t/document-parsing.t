@@ -2053,6 +2053,27 @@ components => { schemas => { my_schema => { examples => [ bless(\$thing, 'Foo') 
     ],
     'error in "example" is detected',
   );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      openapi => '3.2.0',
+      info => { title => 'Test API', version => '1.2.3' },
+      components => { schemas => { my_schema => { externalDocs => { url => 'http://example.com/foobar\.txt' } } } },
+    });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/externalDocs/url',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/externalDocs/url'),
+        error => 'not a valid uri-reference string',
+      },
+    ],
+    'error in "externalDocs" is detected',
+  );
 };
 
 done_testing;

@@ -18,7 +18,7 @@ no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 no feature 'switch';
-use JSON::Schema::Modern::Utilities qw(assert_keyword_type annotate_self E is_type jsonp assert_core_type);
+use JSON::Schema::Modern::Utilities qw(assert_keyword_type annotate_self E is_type jsonp assert_core_type assert_format);
 use OpenAPI::Modern::Utilities 'elem';
 use namespace::clean;
 
@@ -124,9 +124,30 @@ sub _traverse_keyword_example ($class, $schema, $state) {
 sub _traverse_keyword_externalDocs ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'object');
 
-  ()= E($state, 'url is required', $state->{keyword}) if not exists $schema->{$state->{keyword}}{url};
-  ()= E($state, 'url is not a string') if not is_type('string', $schema->{$state->{keyword}}{url});
-  1;
+  my $valid = 1;
+
+  if (not exists $schema->{$state->{keyword}}{url}) {
+    $valid = E($state, 'url is required');
+  }
+  else {
+    if (not is_type('string', $schema->{$state->{keyword}}{url})) {
+      $valid = E({ %$state, _keyword_path_suffix => 'url' }, 'url is not a string');
+    }
+    else {
+      $valid = assert_format({ %$state, _keyword_path_suffix => 'url' }, 'uri-reference', $schema->{$state->{keyword}}{url});
+    }
+  }
+
+  $valid = E({ %$state, _keyword_path_suffix => 'description' }, 'description is not a string')
+    if exists $schema->{$state->{keyword}}{description}
+      and not is_type('string', $schema->{$state->{keyword}}{description});
+
+  foreach my $field (keys $schema->{$state->{keyword}}->%*) {
+    next if $field =~ /^x-/ or elem($field, [qw(description url)]);
+    $valid = E({ %$state, _keyword_path_suffix => $field }, 'property is not permitted');
+  }
+
+  return $valid;
 }
 
 sub _traverse_keyword_xml ($class, $schema, $state) {
