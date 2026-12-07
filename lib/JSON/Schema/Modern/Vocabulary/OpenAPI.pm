@@ -33,7 +33,7 @@ sub keywords {
   qw(discriminator example externalDocs xml);
 }
 
-sub _traverse_keyword_discriminator ($self, $schema, $state) {
+sub _traverse_keyword_discriminator ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'object');
 
   my $valid = 1;
@@ -74,7 +74,7 @@ sub _traverse_keyword_discriminator ($self, $schema, $state) {
   return $valid;
 }
 
-sub _eval_keyword_discriminator ($self, $data, $schema, $state) {
+sub _eval_keyword_discriminator ($class, $data, $schema, $state) {
   # Note: the spec is unclear of the expected behaviour when the data instance is not an object
   return 1 if not is_type('object', $data);
 
@@ -99,13 +99,13 @@ sub _eval_keyword_discriminator ($self, $data, $schema, $state) {
     # fragment-only uri reference.
     my $mapping = $schema->{discriminator}{mapping}{$discriminator_value};
 
-    return $self->eval_subschema_at_uri($data, $schema,
+    return $class->eval_subschema_at_uri($data, $schema,
       { %$state, keyword => $state->{keyword}.jsonp('', 'mapping', $discriminator_value) },
       Mojo::URL->new($mapping =~ /^#/ ? $mapping : '#/components/schemas/'.$mapping)->to_abs($state->{initial_schema_uri}),
     );
   }
   elsif ($state->{document}->get_entity_at_location('/components/schemas/'.$discriminator_value) eq 'schema') {
-    return $self->eval_subschema_at_uri($data, $schema, { %$state, keyword => $state->{keyword}.'/propertyName' },
+    return $class->eval_subschema_at_uri($data, $schema, { %$state, keyword => $state->{keyword}.'/propertyName' },
       Mojo::URL->new->fragment(jsonp('/components/schemas', $discriminator_value))->to_abs($state->{initial_schema_uri}),
     );
   }
@@ -119,7 +119,7 @@ sub _eval_keyword_discriminator ($self, $data, $schema, $state) {
 
 sub _traverse_keyword_example { 1 }
 
-sub _traverse_keyword_externalDocs ($self, $schema, $state) {
+sub _traverse_keyword_externalDocs ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'object');
 
   ()= E($state, 'url is required', $state->{keyword}) if not exists $schema->{$state->{keyword}}{url};
@@ -127,7 +127,7 @@ sub _traverse_keyword_externalDocs ($self, $schema, $state) {
   1;
 }
 
-sub _traverse_keyword_xml ($self, $schema, $state) {
+sub _traverse_keyword_xml ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'object');
 
   my $valid = 1;
