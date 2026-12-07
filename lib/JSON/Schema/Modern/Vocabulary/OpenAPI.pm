@@ -18,7 +18,7 @@ no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 no feature 'switch';
-use JSON::Schema::Modern::Utilities qw(assert_keyword_type annotate_self E is_type jsonp);
+use JSON::Schema::Modern::Utilities qw(assert_keyword_type annotate_self E is_type jsonp assert_core_type);
 use OpenAPI::Modern::Utilities 'elem';
 use namespace::clean;
 
@@ -117,7 +117,9 @@ sub _eval_keyword_discriminator ($class, $data, $schema, $state) {
   }
 }
 
-sub _traverse_keyword_example { 1 }
+sub _traverse_keyword_example ($class, $schema, $state) {
+  assert_core_type($state, $schema->{$state->{keyword}});
+}
 
 sub _traverse_keyword_externalDocs ($class, $schema, $state) {
   return if not assert_keyword_type($state, $schema, 'object');

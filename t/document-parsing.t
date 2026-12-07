@@ -2032,4 +2032,27 @@ subtest 'encoding contentTypes' => sub {
   );
 };
 
+subtest 'more OpenAPI dialect schema tests' => sub {
+  my $thing = 'foo';
+  my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+openapi => '3.2.0',
+info => { title => 'Test API', version => '1.2.3' },
+components => { schemas => { my_schema => { examples => [ bless(\$thing, 'Foo') ] } } },
+  });
+
+  cmp_result(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/schemas/my_schema/examples/0',
+        absoluteKeywordLocation => str('http://localhost:1234/api#/components/schemas/my_schema/examples/0'),
+        error => 'got Foo, not one of null, boolean, number, string, object, array',
+      },
+    ],
+    'error in "example" is detected',
+  );
+};
+
 done_testing;
