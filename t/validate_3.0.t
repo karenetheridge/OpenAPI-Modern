@@ -132,9 +132,13 @@ components:
         - nullable: false
         - type: string
           format: base64
-          example: foo
         - enum: [ foo ]
         - enum: [ foo, bar ]
+        - example: hello there
+        - xml:
+            attribute: true
+        - xml:
+            wrapped: true
   responses:
     responseA:
       description: ''    # only required up to 3.1
@@ -190,9 +194,13 @@ components:
         - {}
         - type: string
           contentEncoding: base64
-          examples: [ foo ]
         - const: foo
         - enum: [ foo, bar ]
+        - example: hello there
+        - xml:
+            attribute: true
+        - xml:
+            wrapped: true
   responses:
     responseA:
       description: ''    # only required up to 3.1
@@ -221,6 +229,10 @@ YAML
   my $expected_schema_3_2 = clone($schema_3_1);
   $expected_schema_3_2->{openapi} = SUPPORTED_OAD_VERSIONS->[-1];
   delete $expected_schema_3_2->{components}{responses}{responseA}{description};
+  splice $expected_schema_3_2->{components}{schemas}{my_schema}{anyOf}->@*, 5, 3,
+    { examples => [ 'hello there' ] },
+    { xml => { nodeType => 'attribute' } },
+    { xml => { nodeType => 'element' } };
 
   is_equal(
     my $schema_3_2 = $doc_3_0->upgrade('3.2'),

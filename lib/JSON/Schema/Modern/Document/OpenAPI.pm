@@ -791,8 +791,6 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
       $subschema->{exclusiveMinimum} = delete $subschema->{minimum} if delete $subschema->{exclusiveMinimum};
       $subschema->{exclusiveMaximum} = delete $subschema->{maximum} if delete $subschema->{exclusiveMaximum};
 
-      $subschema->{examples} = [ delete $subschema->{example} ] if exists $subschema->{example};
-
       if (exists $subschema->{format}) {
         if ($subschema->{format} eq 'binary') {
           $subschema->{contentMediaType} = 'application/octet-stream';
@@ -806,6 +804,7 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
     }
   }
 
+  # these 3.0, 3.1 keywords were deprecated in 3.2
   if ($to_oas_version ge '3.2') {
     foreach my $response_path (sort $self->get_entity_locations('response')) {
       my $response = $new_doc->get($response_path);
@@ -823,6 +822,18 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
           my $operation = $new_doc->get(jsonp(@path[0..$#path-2]));
           delete $operation->{responses};
         }
+      }
+    }
+
+    foreach my $schema_path ($self->get_entity_locations('schema')) {
+      my $subschema = $new_doc->get($schema_path);
+      next if ref $subschema ne 'HASH';
+
+      $subschema->{examples} = [ delete $subschema->{example} ] if exists $subschema->{example};
+
+      if ($subschema->{xml}) {
+        $subschema->{xml}{nodeType} = 'attribute' if delete $subschema->{xml}{attribute};
+        $subschema->{xml}{nodeType} = 'element' if delete $subschema->{xml}{wrapped};
       }
     }
   }
