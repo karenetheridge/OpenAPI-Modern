@@ -19,7 +19,7 @@ no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
 no if "$]" >= 5.041009, feature => 'smartmatch';
 no feature 'switch';
-use JSON::Schema::Modern::Utilities qw(E canonical_uri jsonp unjsonp is_equal json_pointer_type assert_keyword_type assert_uri_reference load_cached_document get_type);
+use JSON::Schema::Modern::Utilities qw(E canonical_uri jsonp unjsonp is_equal json_pointer_type assert_keyword_type assert_format load_cached_document get_type);
 use JSON::Schema::Modern::Result;
 use OpenAPI::Modern::Utilities qw(:constants add_vocab_and_default_schemas add_formats);
 use Carp qw(croak carp);
@@ -179,7 +179,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
     return $state
       if not assert_keyword_type($state, $schema, 'string')
-        or not assert_uri_reference($state, $schema)
+        or not assert_format($state, 'uri-reference', $schema->{'$self'})
         or not ($schema->{'$self'} !~ /#/ || E($state, '$self cannot contain a fragment'));
   }
 
@@ -193,7 +193,8 @@ sub traverse ($self, $evaluator, $config_override = {}) {
       my $state = { %$state, keyword => 'jsonSchemaDialect' };
       return $state
         if not assert_keyword_type($state, $schema, 'string')
-          or not assert_uri_reference($state, $schema);
+          or not assert_format($state, 'uri-reference', $schema->{jsonSchemaDialect})
+          or not ($schema->{jsonSchemaDialect} !~ /#/ || E($state, 'jsonSchemaDialect cannot contain a fragment'));
     }
 
     # v3.2.0 §4.24.7, "Specifying Schema Dialects": "If [jsonSchemaDialect] is not set, then the OAS
