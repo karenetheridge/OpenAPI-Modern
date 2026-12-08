@@ -743,14 +743,11 @@ YAML
     canonical_uri => 'http://localhost:1234/api',
     schema => {
       decode_yaml(OPENAPI_PREAMBLE)->%*,
-      $schema->%{servers},
-      components => {
-        $schema->{components}->%*,
-        pathItems => {
-          path0 => {
-            $schema->%{servers},
-            get => { $schema->%{servers} },
-          },
+      $schema->%*,
+      paths => {
+        '/foo' => {
+          $schema->%{servers},
+          get => { $schema->%{servers} },
         },
       },
     },
@@ -758,7 +755,7 @@ YAML
 
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
-    [
+    my $expected_errors = [
       map +(
         {
           keywordLocation => $_.'/servers/0/variables/version/default',
@@ -818,36 +815,36 @@ YAML
           absoluteKeywordLocation => 'http://localhost:1234/api#'.$_.'/servers/17/url',
           error => 'server name "my server" is not unique',
         },
-      ), '/components/pathItems/path0/get', '/components/pathItems/path0', '',
+      ), '/paths/~1foo/get', '/paths/~1foo', '',
     ],
-    'all issues with server entries found',
+    'all issues with server entries found (3.2)',
   );
 
   is(document_result($doc), substr(<<'ERRORS', 0, -1), 'stringified errors use the instance locations');
-'/components/pathItems/path0/get/servers/0/variables/version/default': server default is not a member of enum
-'/components/pathItems/path0/get/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
-'/components/pathItems/path0/get/servers/1': "variables" property is required for templated server urls
-'/components/pathItems/path0/get/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
-'/components/pathItems/path0/get/servers/2/variables': missing "variables" definition for server template variable "foo"
-'/components/pathItems/path0/get/servers/2': duplicate server template variable "foo"
-'/components/pathItems/path0/get/servers/3/variables/unused/default': server default is not a member of enum
-'/components/pathItems/path0/get/servers/6/url': invalid server url "http://example.com?foo=1"
-'/components/pathItems/path0/get/servers/7/url': invalid server url "http://example.com#bar"
-'/components/pathItems/path0/get/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
-'/components/pathItems/path0/get/servers/10/url': invalid server url "http://example.com/^illegal"
-'/components/pathItems/path0/get/servers/17/url': server name "my server" is not unique
-'/components/pathItems/path0/servers/0/variables/version/default': server default is not a member of enum
-'/components/pathItems/path0/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
-'/components/pathItems/path0/servers/1': "variables" property is required for templated server urls
-'/components/pathItems/path0/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
-'/components/pathItems/path0/servers/2/variables': missing "variables" definition for server template variable "foo"
-'/components/pathItems/path0/servers/2': duplicate server template variable "foo"
-'/components/pathItems/path0/servers/3/variables/unused/default': server default is not a member of enum
-'/components/pathItems/path0/servers/6/url': invalid server url "http://example.com?foo=1"
-'/components/pathItems/path0/servers/7/url': invalid server url "http://example.com#bar"
-'/components/pathItems/path0/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
-'/components/pathItems/path0/servers/10/url': invalid server url "http://example.com/^illegal"
-'/components/pathItems/path0/servers/17/url': server name "my server" is not unique
+'/paths/~1foo/get/servers/0/variables/version/default': server default is not a member of enum
+'/paths/~1foo/get/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
+'/paths/~1foo/get/servers/1': "variables" property is required for templated server urls
+'/paths/~1foo/get/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
+'/paths/~1foo/get/servers/2/variables': missing "variables" definition for server template variable "foo"
+'/paths/~1foo/get/servers/2': duplicate server template variable "foo"
+'/paths/~1foo/get/servers/3/variables/unused/default': server default is not a member of enum
+'/paths/~1foo/get/servers/6/url': invalid server url "http://example.com?foo=1"
+'/paths/~1foo/get/servers/7/url': invalid server url "http://example.com#bar"
+'/paths/~1foo/get/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
+'/paths/~1foo/get/servers/10/url': invalid server url "http://example.com/^illegal"
+'/paths/~1foo/get/servers/17/url': server name "my server" is not unique
+'/paths/~1foo/servers/0/variables/version/default': server default is not a member of enum
+'/paths/~1foo/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
+'/paths/~1foo/servers/1': "variables" property is required for templated server urls
+'/paths/~1foo/servers/2/url': duplicate of templated server url "https://example.com/{v}/{g}"
+'/paths/~1foo/servers/2/variables': missing "variables" definition for server template variable "foo"
+'/paths/~1foo/servers/2': duplicate server template variable "foo"
+'/paths/~1foo/servers/3/variables/unused/default': server default is not a member of enum
+'/paths/~1foo/servers/6/url': invalid server url "http://example.com?foo=1"
+'/paths/~1foo/servers/7/url': invalid server url "http://example.com#bar"
+'/paths/~1foo/servers/9/url': invalid server url "http://{host}.com/{pa{th}"
+'/paths/~1foo/servers/10/url': invalid server url "http://example.com/^illegal"
+'/paths/~1foo/servers/17/url': server name "my server" is not unique
 '/servers/0/variables/version/default': server default is not a member of enum
 '/servers/1/url': duplicate of templated server url "https://example.com/{version}/{greeting}"
 '/servers/1': "variables" property is required for templated server urls
@@ -863,6 +860,34 @@ YAML
 ERRORS
 
   memory_cycle_ok($doc, 'no leaks in the document object');
+
+  # /servers/../name is not defined in 3.0
+  delete $_->{name} foreach $schema->{servers}->@*;
+  splice $expected_errors->@*, $_, 1 foreach 35, 23, 11;
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      decode_yaml(OPENAPI_PREAMBLE)->%*,
+      openapi => '3.0.4',
+      $schema->%*,
+      paths => {
+        '/foo' => {
+          $schema->%{servers},
+          get => {
+            $schema->%{servers},
+            responses => { default => { description => '' } },
+          },
+        },
+      },
+    },
+  );
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    $expected_errors,
+    'all issues with server entries found (3.0)',
+  );
 };
 
 subtest 'disallowed fields adjacent to $refs in path-items' => sub {
@@ -1183,7 +1208,7 @@ YAML
   is_equal($doc->_deferred_references, [], 'deferred references are now all undeferred');
 };
 
-subtest '3.0 document' => sub {
+subtest '3.0 document validation' => sub {
   my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
     schema => {
@@ -1584,7 +1609,7 @@ YAML
 subtest 'bad security entries' => sub {
   my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
-    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+    schema => my $schema = decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 components:
   securitySchemes:
     basic0:
@@ -1608,19 +1633,35 @@ YAML
 
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
-    [
+    my $expected_errors = [
       {
         keywordLocation => jsonp(qw(/paths /pets get security 4 unknown)),
         absoluteKeywordLocation => 'http://localhost:1234/api#'.jsonp(qw(/paths /pets get security 4 unknown)),
         error => 'security scheme "unknown" does not exist at "/components/securitySchemes"',
       },
     ],
-    'missing security scheme is found',
+    'missing security scheme is found (3.2)',
   );
+
+  $schema->{paths}{'/pets'}{get}{responses} = { default => { description => '' }};
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      $schema->%*,
+      openapi => '3.0.4',
+    },
+  );
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    $expected_errors,
+    'missing security scheme is found (3.0)',
+  );
+
 
   $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
-    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+    schema => $schema = decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
 paths:
   /pets:
     get:
@@ -1632,22 +1673,44 @@ YAML
 
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
-    [
+    $expected_errors = [
       {
         keywordLocation => jsonp(qw(/paths /pets get security 0), '#/components/securitySchemes/unknown'),
         absoluteKeywordLocation => 'http://localhost:1234/api#'.jsonp(qw(/paths /pets get security 0), '%23/components/securitySchemes/unknown'),
         error => 'security-scheme target "http://localhost:1234/api#/components/securitySchemes/unknown" is a non-existent location',
       },
     ],
-    'a bad reference to security scheme is found',
+    'a bad reference to security scheme is found (3.2)',
   );
 
   cmp_result(
     $doc->_deferred_references,
-    [
+    my $deferred_references = [
       [ undef, jsonp(qw(/security 0 unknown/foo)), str('http://localhost:1234/unknown/foo'), 'security-scheme' ],
     ],
-    'second unknown security scheme reference points to another document',
+    'second unknown security scheme reference points to another document (3.2)',
+  );
+
+
+  $schema->{paths}{'/pets'}{get}{responses} = { default => { description => '' }};
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => {
+      $schema->%*,
+      openapi => '3.0.4',
+    },
+  );
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    $expected_errors,
+    'a bad reference to security scheme is found (3.0)',
+  );
+
+  cmp_result(
+    $doc->_deferred_references,
+    $deferred_references,
+    'second unknown security scheme reference points to another document (3.0)',
   );
 };
 

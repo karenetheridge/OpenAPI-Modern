@@ -301,12 +301,6 @@ sub traverse ($self, $evaluator, $config_override = {}) {
                   if exists $data->{exclusiveMaximum} and not exists $data->{maximum};
               }
 
-              push @encodings, $state->{data_path} if $entity eq 'encoding';
-
-              # "$ref" in path-item is not represented in the schema by a Reference object
-              push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), 'path-item' ]
-                if $entity eq 'path-item' and exists $data->{'$ref'};
-
               if ($entity eq 'reference') {
                 $metaschema_doc //= $evaluator->_get_resource($self->metaschema_uri)->{document};
 
@@ -321,31 +315,33 @@ sub traverse ($self, $evaluator, $config_override = {}) {
               }
 
               $entity .= 's' if $entity eq 'callback';
-              undef $entity if not grep $entity eq $_, __entities;
 
               # no need to push to @json_schema_paths, as all schema entities are already found
               # via $refs above, and there are no embedded identifiers to be identified
             }
           }
           else {
-            # path-item is the only entity (that is, an object that can be $ref'd in an OpenAPI
-            # document) that is defined in the schema without an -or-reference
-            ($entity) = (($schema->{'$ref'} =~ m{#/\$defs/([^/]+?)(?:-or-reference)\z}),
-                         ($schema->{'$ref'} =~ m{#/\$defs/(path-item|encoding)\z}));
+            ($entity) = $schema->{'$ref'} =~ m{^#/\$defs/(?|(path-item|encoding|server|security-requirement)|([^/]+?)-or-reference)\z};
 
-            push @encodings, $state->{data_path} if ($entity//'') eq 'encoding';
-
-            push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), 'path-item' ]
-              if ($entity//'') eq 'path-item' and exists $data->{'$ref'};
-
-            if ($schema->{'$ref'} eq '#/$defs/reference') {
-              my ($e) = ($state->{initial_schema_uri}->fragment =~ m{/\$defs/([^/]+?)(?:-or-reference)\z});
-              push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), $e ];
-            }
+            push @references, [
+              '$ref',
+              $state->{data_path},
+              Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri),
+              $state->{initial_schema_uri}->fragment =~ m{/\$defs/([^/]+?)-or-reference\z},
+            ] if $schema->{'$ref'} eq '#/$defs/reference';
           }
 
-          # not $reffable at runtime, so no need to track these
-          undef $entity if ($entity//'') eq 'encoding';
+          push @encodings, $state->{data_path} if ($entity//'') eq 'encoding';
+          push @server_paths, $state->{data_path} if ($entity//'') eq 'server';
+          push @security_requirements, [ $state->{data_path}, $data ] if ($entity//'') eq 'security-requirement';
+
+          # if not $reffable at runtime, there is no need to track these
+          undef $entity if defined $entity and not defined $self->__entity_index($entity);
+
+          # "$ref" in path-item is not represented in the schema by a Reference object or a
+          # path-item-or-reference definition
+          push @references, [ '$ref', $state->{data_path}, Mojo::URL->new($data->{'$ref'})->to_abs($self->canonical_uri), 'path-item' ]
+            if ($entity//'') eq 'path-item' and exists $data->{'$ref'};
 
           $self->_add_entity_location($state->{data_path}, $entity) if $entity;
 
@@ -366,11 +362,6 @@ sub traverse ($self, $evaluator, $config_override = {}) {
             delete @path_item{qw(summary description $ref)};
             $bad_path_item_refs{$state->{data_path}} = join(', ', sort keys %path_item) if keys %path_item;
           }
-
-          push @server_paths, $state->{data_path} if $schema->{'$ref'} eq '#/$defs/server';
-
-          push @security_requirements, [ $state->{data_path}, $data ]
-            if $schema->{'$ref'} eq '#/$defs/security-requirement';
 
           return 1;
         },
