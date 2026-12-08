@@ -41,7 +41,7 @@ has '+schema' => (
 # json pointer => entity name (indexed by integer); overrides parent
 # these aren't all the different types of objects; for now we only track those that are the valid
 # target of a $ref keyword in an openapi document.
-sub __entities { qw(schema response parameter example request-body header security-scheme link callbacks path-item media-type) }
+sub __entities { qw(schema response parameter example request-body header security-scheme link callbacks path-item media-type operation) }
 
 # operationId => document path
 has _operationIds => (
@@ -267,7 +267,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
   # evaluate the document against its metaschema to find any errors, to identify all schema
   # resources within to add to the global resource index, and to extract all operationIds
-  my (@json_schema_paths, @operation_paths, %bad_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @bad_3_0_paths, @references, @encodings);
+  my (@json_schema_paths, @operation_id_paths, %bad_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @bad_3_0_paths, @references, @encodings);
   my $result = $evaluator->evaluate(
     $schema, $self->metaschema_uri,
     {
@@ -321,7 +321,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
             }
           }
           else {
-            ($entity) = $schema->{'$ref'} =~ m{^#/\$defs/(?|(path-item|encoding|server|security-requirement)|([^/]+?)-or-reference)\z};
+            ($entity) = $schema->{'$ref'} =~ m{^#/\$defs/(?|(path-item|operation|encoding|server|security-requirement)|([^/]+?)-or-reference)\z};
 
             push @references, [
               '$ref',
@@ -345,8 +345,8 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
           $self->_add_entity_location($state->{data_path}, $entity) if $entity;
 
-          if ($schema->{'$ref'} eq '#/$defs/operation' or $schema->{'$ref'} eq '#/definitions/Operation') {
-            push @operation_paths, [ $data->{operationId} => $state->{data_path} ]
+          if (($entity//'') eq 'operation') {
+            push @operation_id_paths, [ $data->{operationId} => $state->{data_path} ]
               if defined $data->{operationId};
 
             { use autovivification 'store';
@@ -355,9 +355,13 @@ sub traverse ($self, $evaluator, $config_override = {}) {
             }
           }
 
+          push @references, [ 'operationRef', $state->{data_path},
+              Mojo::URL->new($data->{operationRef})->to_abs($self->canonical_uri), 'operation' ]
+            if ($entity//'') eq 'link' and exists $data->{operationRef};
+
           # path-items are weird and allow mixing of fields adjacent to a $ref, which is burdensome
           # to properly support (see https://github.com/OAI/OpenAPI-Specification/issues/3734)
-          if ($entity and $entity eq 'path-item' and exists $data->{'$ref'}) {
+          if (($entity//'') eq 'path-item' and exists $data->{'$ref'}) {
             my %path_item = $data->%*;
             delete @path_item{qw(summary description $ref)};
             $bad_path_item_refs{$state->{data_path}} = join(', ', sort keys %path_item) if keys %path_item;
@@ -390,7 +394,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
   $self->_set_defaults($result->defaults) if $result->defaults;
 
-  foreach my $pair (@operation_paths) {
+  foreach my $pair (@operation_id_paths) {
     my ($operation_id, $path) = @$pair;
     if (my $existing = $self->operationId_path($operation_id)) {
       ()= E({ %$state, keyword_path => $path .'/operationId' },

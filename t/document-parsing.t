@@ -667,6 +667,8 @@ YAML
       '/components/pathItems/path0/get/responses/200/content/application~1json' => 10,
       '/components/requestBodies/my_body/content/text~1plain' => 10,
       '/components/responses/my_response4/content/text~1plain' => 10,
+      '/components/pathItems/path0/get' => 11,
+      '/components/pathItems/path0/get/callbacks/my_callback/{$request.query.queryUrl}/post' => 11,
     },
     'all entity locations are identified',
   );
@@ -1135,6 +1137,9 @@ components:
       $ref: '#/components'                            # exists, but not a referencable entity
     response2:
       $ref: 'https://example.com/other_api#/components/responses/response0' # target is not local
+  links:
+    my_link:
+      operationRef: '#/paths/~1foo~1%7Bfoo_id%7D~1bar!bloop'  # exists, but wrong entity
 paths:
   /foo/{foo_id}/bar!bloop:
     $ref: '#/components/pathItems/bloop'              # does not exist
@@ -1143,6 +1148,11 @@ YAML
   is_equal(
     [ map $_->TO_JSON, $doc->errors ],
     [
+      {
+       keywordLocation => '/components/links/my_link/operationRef',
+       absoluteKeywordLocation => 'foo/api.json#/components/links/my_link/operationRef',
+       error => 'operation target "foo/api.json#/paths/~1foo~1%7Bfoo_id%7D~1bar!bloop" is the wrong object type (got path-item)',
+      },
       {
         keywordLocation => '/components/responses/response0/$ref',
         absoluteKeywordLocation => 'foo/api.json#/components/responses/response0/$ref',
@@ -1515,6 +1525,7 @@ YAML
       '/paths/~1ref' => 9,
       '/components/requestBodies/request0/content/text~1plain' => 10,
       '/paths/~1foo~1bar/get/responses/2XX/content/application~1json' => 10,
+      '/paths/~1foo~1bar/get' => 11,
     },
     'all entities are identified in the document',
   );
