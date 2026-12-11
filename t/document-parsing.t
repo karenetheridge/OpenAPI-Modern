@@ -317,6 +317,32 @@ YAML
 '/paths/~1foo~1{foo_id}/post/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 '/webhooks/webhook_b/put/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 ERRORS
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+components:
+  pathItems:
+    path_item:
+      get:
+        operationId: my_operation_id
+  links:
+    my_link:
+      operationId: my_operation
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => '/components/links/my_link/operationId',
+        absoluteKeywordLocation => 'http://localhost:1234/api#/components/links/my_link/operationId',
+        error => 'operationId "my_operation" is not defined',
+      },
+    ],
+    'unknown link operationId is identified',
+  );
 };
 
 subtest 'bad subschemas' => sub {
@@ -506,6 +532,7 @@ components:
             $id: pathItem0_param_id
         # TODO param2 with content/media_type_0
       get:
+        operationId: my_operation
         parameters:
           - name: param1
             in: query
@@ -749,7 +776,7 @@ YAML
       paths => {
         '/foo' => {
           $schema->%{servers},
-          get => { $schema->%{servers} },
+          get => { operationId => 'link_operation', $schema->%{servers} },
         },
       },
     },
@@ -877,6 +904,7 @@ ERRORS
         '/foo' => {
           $schema->%{servers},
           get => {
+            operationId => 'link_operation',
             $schema->%{servers},
             responses => { default => { description => '' } },
           },

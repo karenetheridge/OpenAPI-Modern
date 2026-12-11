@@ -267,7 +267,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
   # evaluate the document against its metaschema to find any errors, to identify all schema
   # resources within to add to the global resource index, and to extract all operationIds
-  my (@json_schema_paths, @operation_id_paths, %adjacent_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @bad_3_0_paths, @references, @encodings);
+  my (@json_schema_paths, @operation_id_paths, %adjacent_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @link_operation_paths, @bad_3_0_paths, @references, @encodings);
   my $result = $evaluator->evaluate(
     $schema, $self->metaschema_uri,
     {
@@ -359,6 +359,9 @@ sub traverse ($self, $evaluator, $config_override = {}) {
               Mojo::URL->new($data->{operationRef})->to_abs($self->canonical_uri), 'operation' ]
             if ($entity//'') eq 'link' and exists $data->{operationRef};
 
+          push @link_operation_paths, [ $state->{data_path}, $data->{operationId} ]
+            if ($entity//'') eq 'link' and exists $data->{operationId};
+
           # path-items are weird and allow mixing of fields adjacent to a $ref, which is burdensome
           # to properly support (see https://github.com/OAI/OpenAPI-Specification/issues/3734)
           if (($entity//'') eq 'path-item' and exists $data->{'$ref'}) {
@@ -397,12 +400,20 @@ sub traverse ($self, $evaluator, $config_override = {}) {
   foreach my $pair (@operation_id_paths) {
     my ($operation_id, $path) = @$pair;
     if (my $existing = $self->operationId_path($operation_id)) {
-      ()= E({ %$state, keyword_path => $path .'/operationId' },
+      ()= E({ %$state, keyword_path => $path.'/operationId' },
         'duplicate of operationId at %s', $existing);
     }
     else {
       $self->_add_operationId($operation_id => $path);
     }
+  }
+
+  # now check link objects for operationId existence
+  foreach my $pair (@link_operation_paths) {
+    my ($path, $operation_id) = @$pair;
+    ()= E({ %$state, keyword_path => $path.'/operationId' },
+        'operationId "%s" is not defined', $operation_id)
+      if not $self->operationId_path($operation_id);
   }
 
   ()= E({ %$state, keyword_path => $_->[1] },
