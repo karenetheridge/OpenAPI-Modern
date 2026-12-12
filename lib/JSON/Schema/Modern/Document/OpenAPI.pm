@@ -28,6 +28,8 @@ use Clone 'clone';
 use builtin::compat qw(blessed indexed);
 use MooX::TypeTiny 0.002002;
 use Types::Standard qw(HashRef ArrayRef Str Map Any);
+use if "$]" < 5.041010, 'List::Util' => 'any';
+use if "$]" >= 5.041010, experimental => 'keyword_any';
 use namespace::clean;
 
 extends 'JSON::Schema::Modern::Document';
@@ -458,6 +460,71 @@ sub traverse ($self, $evaluator, $config_override = {}) {
       if (++$seen_names{$name} == 2) {
         ()= E({ %$state, keyword_path => jsonp('/paths', $path) },
           'duplicate path template variable "%s"', $name);
+      }
+
+      next if exists $schema->{paths}{$path}{'$ref'};
+
+      # TODO for v3.3: look in global parameters first
+
+      # first, look in the path-item parameters
+      next if any {
+        exists $_->{'$ref'}
+          or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+      } ($schema->{paths}{$path}{parameters}//[])->@*;
+
+      # now check for the path parameter in every operation
+      foreach my $method (qw(get put post delete options head patch trace query)) {
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path,
+              exists $schema->{paths}{$path}{parameters} ? 'parameters' : ()) },
+            'missing path parameter for template variable "%s"', $name)
+        if exists $schema->{paths}{$path}{$method}
+          and not any {
+            exists $_->{'$ref'}
+              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+          } ($schema->{paths}{$path}{$method}{parameters}//[])->@*;
+      }
+
+      foreach my $method (keys(($schema->{paths}{$path}{additionalOperations}//{})->%*)) {
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path,
+              exists $schema->{paths}{$path}{parameters} ? 'parameters' : ()) },
+            'missing path parameter for template variable "%s"', $name)
+        if not any {
+            exists $_->{'$ref'}
+              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+          } ($schema->{paths}{$path}{additionalOperations}{$method}{parameters}//[])->@*;
+      }
+    }
+
+    # TODO for v3.3: look in global parameters first
+
+    foreach my $idx (0..($schema->{paths}{$path}{parameters}//[])->$#*) {
+      my $name = $schema->{paths}{$path}{parameters}[$idx]{name};
+      ()= E({ %$state, keyword_path => jsonp('/paths', $path, 'parameters', $idx) },
+          'parameter "%s" has no corresponding path template variable', $name)
+        if not exists $schema->{paths}{$path}{parameters}[$idx]{'$ref'}
+          and $schema->{paths}{$path}{parameters}[$idx]{in} eq 'path'
+          and not $seen_names{$name};
+    }
+
+    foreach my $method (qw(get put post delete options head patch trace query)) {
+      foreach my $idx (0..(($schema->{paths}{$path}{$method}//{})->{parameters}//[])->$#*) {
+        my $name = $schema->{paths}{$path}{$method}{parameters}[$idx]{name};
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path, $method, 'parameters', $idx) },
+            'parameter "%s" has no corresponding path template variable', $name)
+          if not exists $schema->{paths}{$path}{$method}{parameters}[$idx]{'$ref'}
+            and $schema->{paths}{$path}{$method}{parameters}[$idx]{in} eq 'path'
+            and not $seen_names{$name};
+      }
+    }
+
+    foreach my $method (keys(($schema->{paths}{$path}{additionalOperations}//{})->%*)) {
+      foreach my $idx (0..($schema->{paths}{$path}{additionalOperations}{$method}{parameters}//[])->$#*) {
+        my $name = $schema->{paths}{$path}{additionalOperations}{$method}{parameters}[$idx]{name};
+        ()= E({ %$state, keyword_path => jsonp('/paths', $path, 'additionalOperations', $method, 'parameters', $idx) },
+            'parameter "%s" has no corresponding path template variable', $name)
+          if not exists $schema->{paths}{$path}{additionalOperations}{$method}{parameters}[$idx]{'$ref'}
+            and $schema->{paths}{$path}{additionalOperations}{$method}{parameters}[$idx]{in} eq 'path'
+            and not $seen_names{$name};
       }
     }
 

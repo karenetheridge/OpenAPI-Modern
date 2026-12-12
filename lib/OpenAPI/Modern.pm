@@ -248,9 +248,9 @@ sub validate_request ($self, $request, $options = {}) {
     # v3.2.0 §4.8.2, "Path Templating": "Each template expression in the path MUST correspond to a
     # path parameter that is included in the Path Item itself and/or in each of the Path Item’s
     # Operations."
-    # We could validate this at document parse time, except the path-item can also be reached via a
-    # $ref and the referencing path could be from another document and is therefore unknowable until
-    # runtime.
+    # We also check for this at document parse time in the simple case; as the path-item can also be
+    # reached via a $ref and the referencing path could be from another document, these are
+    # unknowable until runtime.
     foreach my $path_name (sort keys $options->{path_captures}->%*) {
       abort({ %$state, data_path => jsonp('/request/uri/path', $path_name) },
           'missing path parameter specification for "%s"', $path_name)
@@ -965,7 +965,13 @@ sub _deserialize_path_parameter ($self, $state, $param_obj, $path_captures) {
   # 'required' is always true for path parameters
   # v3.2.0 §4.12.2.1: "If "in" is "path", the name field MUST correspond to a single template
   # expression occurring within the path field in the Paths Object."
-  return E({ %$state, keyword => 'required' }, 'missing path parameter: %s', $param_obj->{name})
+  # If a path parameter value is missing, that means the path template is missing this as a
+  # variable. We also check for this at document parse time in the simple case; as the path-item can
+  # also be reached via a $ref and the referencing path could be from another document, these are
+  # unknowable until runtime.
+  return E({ %$state, keyword => 'required' },
+      'missing path capture value (incorrect path template "%s"?): %s',
+      (unjsonp($state->{traversed_keyword_path}.$state->{keyword_path}))[2], $param_obj->{name})
     if not exists $path_captures->{$param_obj->{name}};
 
   my $data = $path_captures->{$param_obj->{name}};

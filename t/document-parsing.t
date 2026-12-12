@@ -142,6 +142,13 @@ ERRORS
 };
 
 subtest '/paths correctness' => sub {
+  my sub p (@names) {
+    return +{
+      parameters => [
+        map +{ in => 'path', name => $_, required => true, schema => {} }, @names,
+      ]
+    }
+  }
   my $doc = JSON::Schema::Modern::Document::OpenAPI->new(
     canonical_uri => 'http://localhost:1234/api',
     schema => {
@@ -151,26 +158,26 @@ subtest '/paths correctness' => sub {
         version => '1.2.3',
       },
       paths => {
-        '/a/{a}' => {},
-        '/a/{b}' => {},
-        '/b/{a}/hi/{yes}' => {},
-        '/b/{b}/hi/{yes}' => {},
-        '/b/{x}/hi/{no}' => {},
-        '/c/{c}/d/{c}/e/{e}/f/{e}' => {},
-        '/d/{d}.d' => {},         # valid
-        '/e/{e{}' => {},          # invalid
-        'x-{alpha}' => {},
-        'x-{beta}' => {},
-        'x-{foo}-{foo}' => {},
-        '/{foo}{bar}' => {},      # valid, but inadvised
-        '/{foo}-{bar}' => {},     # valid
-        '/{foo}%20{bar}' => {},   # valid
-        '/f/?/g' => {},           # invalid
-        '/h/#/i' => {},           # invalid
-        '/j/{foo?bar}' => {},     # valid, but weird
-        '/k/{foo#bar}' => {},     # valid, but weird
-        '/{foo}%2f{bar}' => {},   # valid
-        '/täst/{id}' => {},       # invalid
+        '/a/{a}' => p('a'),
+        '/a/{b}' => p('b'),
+        '/b/{a}/hi/{yes}' => p(qw(a yes)),
+        '/b/{b}/hi/{yes}' => p(qw(b yes)),
+        '/b/{x}/hi/{no}' => p(qw(x no)),
+        '/c/{c}/d/{c}/e/{e}/f/{e}' => p(qw(c e)),
+        '/d/{d}.d' => p('d'),               # valid
+        '/e/{e{}' => {},                    # invalid         } for the editor
+        'x-{alpha}' => p('alpha'),
+        'x-{beta}' => p('beta'),
+        'x-{foo}-{foo}' => p('foo'),
+        '/{foo}{bar}' => p(qw(foo bar)),    # valid, but inadvised
+        '/{foo}-{bar}' => p(qw(foo bar)),   # valid
+        '/{foo}%20{bar}' => p(qw(foo bar)), # valid
+        '/f/?/g' => {},                     # invalid
+        '/h/#/i' => {},                     # invalid
+        '/j/{foo?bar}' => p('foo?bar'),     # valid, but weird
+        '/k/{foo#bar}' => p('foo#bar'),     # valid, but weird
+        '/{foo}%2f{bar}' => p(qw(foo bar)), # valid
+        '/täst/{id}' => p('id'),            # invalid
       },
     },
   );
@@ -207,7 +214,7 @@ subtest '/paths correctness' => sub {
         keywordLocation => jsonp('/paths', $_),
         absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#'.jsonp('/paths', $_))->to_string,
         error => 'invalid path template "'.$_.'"',
-      }, '/e/{e{}', '/f/?/g', '/h/#/i', '/täst/{id}'),
+      }, '/e/{e{}', '/f/?/g', '/h/#/i', '/täst/{id}'), # } for the editor
     ],
     'duplicate paths or template variables are not permitted',
   );
@@ -223,6 +230,115 @@ subtest '/paths correctness' => sub {
 '/paths/~1h~1#~1i': invalid path template "/h/#/i"
 '/paths/~1täst~1{id}': invalid path template "/täst/{id}"
 ERRORS
+  # } for the editor
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+components:
+  parameters:
+    a:
+      name: a
+      in: path
+      schema: {}
+      required: true
+  pathItems:
+    d: {}               # no parameters here, but we don't detect this until runtime
+paths:
+  /a/{a}:
+    parameters:
+      - name: b         # a is missing; b is extraneous
+        in: path
+        schema: {}
+        required: true
+    get: {}
+  /b/{b}:               # b is missing
+    parameters:
+      - name: x
+        in: query
+        schema: {}
+    get: {}
+  /c/{c}:               # c is missing
+    get:
+      parameters: []
+  /d/{d}:               # entire parameter structure is missing
+    get: {}
+  /e/{e}:
+    get: {}             # no parameters for get operation
+    post:
+      parameters:
+        - name: e       # this parameter is okay
+          in: path
+          required: true
+          schema: {}
+  /f/{f}:
+    get: {}             # no parameters for get operation
+    additionalOperations:
+      FOO:
+        parameters:
+          - name: f     # this parameter is okay
+            in: path
+            required: true
+            schema: {}
+          - name: g     # g is extraneous
+            in: path
+            schema: {}
+            required: true
+
+  # cases we do not check until runtime
+  /x/{x}:
+    parameters:
+      - $ref: '#/components/parameters/a'   # wrong ref, but we don't check it
+  /y/{y}:
+    $ref: '#/components/pathItems/d'
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => jsonp(qw(/paths /a/{a} parameters)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a~1{a}/parameters')->to_string,
+        error => 'missing path parameter for template variable "a"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /a/{a} parameters 0)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a~1{a}/parameters/0')->to_string,
+        error => 'parameter "b" has no corresponding path template variable',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /b/{b} parameters)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1b~1{b}/parameters')->to_string,
+        error => 'missing path parameter for template variable "b"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /c/{c})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1c~1{c}')->to_string,
+        error => 'missing path parameter for template variable "c"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /d/{d})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1d~1{d}')->to_string,
+        error => 'missing path parameter for template variable "d"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /e/{e})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1e~1{e}')->to_string,
+        error => 'missing path parameter for template variable "e"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /f/{f})),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1f~1{f}')->to_string,
+        error => 'missing path parameter for template variable "f"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /f/{f} additionalOperations FOO parameters 1)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1f~1{f}/additionalOperations/FOO/parameters/1')->to_string,
+        error => 'parameter "g" has no corresponding path template variable',
+      },
+    ],
+    'mismatched paths and path parameters are detected, when $refs are not involved',
+  );
 };
 
 subtest 'extract operationIds and identify duplicates' => sub {
@@ -248,7 +364,7 @@ components:
               patch:
                 operationId: operation_id_d
 paths:
-  /foo/{foo_id}:
+  /foo:
     post:
       operationId: operation_id_e
       callbacks:
@@ -275,8 +391,8 @@ YAML
       operation_id_b => '/webhooks/webhook_b/put',
       operation_id_c => '/components/pathItems/path_item_c/get',
       operation_id_d => '/components/pathItems/path_item_c/get/callbacks/callback_d/$url_d/patch',
-      operation_id_e => '/paths/~1foo~1{foo_id}/post',
-      operation_id_f => '/paths/~1foo~1{foo_id}/post/callbacks/callback_f/$url_f/patch',
+      operation_id_e => '/paths/~1foo/post',
+      operation_id_f => '/paths/~1foo/post/callbacks/callback_f/$url_f/patch',
       operation_id_z => '/components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete',
     },
     'extracted the correct location of all operationIds',
@@ -301,8 +417,8 @@ YAML
         '/components/callbacks/callback_a/$url_a/patch',
         '/components/pathItems/path_item_c/get/callbacks/callback_d/$url_d/patch',
         '/components/pathItems/path_item_c/get',
-        '/paths/~1foo~1{foo_id}/post/callbacks/callback_f/$url_f/patch',
-        '/paths/~1foo~1{foo_id}/post',
+        '/paths/~1foo/post/callbacks/callback_f/$url_f/patch',
+        '/paths/~1foo/post',
         '/webhooks/webhook_b/put',
       )
     ],
@@ -313,8 +429,8 @@ YAML
 '/components/callbacks/callback_a/$url_a/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 '/components/pathItems/path_item_c/get/callbacks/callback_d/$url_d/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 '/components/pathItems/path_item_c/get/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
-'/paths/~1foo~1{foo_id}/post/callbacks/callback_f/$url_f/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
-'/paths/~1foo~1{foo_id}/post/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
+'/paths/~1foo/post/callbacks/callback_f/$url_f/patch/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
+'/paths/~1foo/post/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 '/webhooks/webhook_b/put/operationId': duplicate of operationId at /components/callbacks/callback_a/$url_a/patch/callbacks/callback_z/$url_z/delete
 ERRORS
 
@@ -1556,8 +1672,7 @@ paths:
       operationId: foobar
       parameters:
         - name: foo
-          in: path
-          required: true
+          in: query
           schema: {}
       responses:
         2XX:

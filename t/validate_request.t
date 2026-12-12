@@ -78,15 +78,19 @@ subtest $::TYPE.': validation errors, request uri paths' => sub {
   my $openapi = OpenAPI::Modern->new(
     openapi_uri => $doc_uri,
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+components:
+  parameters:
+    foo_id:
+      name: foo_id
+      in: path
+      required: true
+      schema:
+        pattern: ^[0-9]+$
 paths:
   /foo:
-    get:
-      parameters:
-      - name: foo_id
-        in: path
-        required: true
-        schema:
-          pattern: ^[0-9]+$
+    parameters:
+      - $ref: '#/components/parameters/foo_id'
+    get: {}
 YAML
 
   is_equal(
@@ -96,9 +100,9 @@ YAML
       errors => [
         {
           instanceLocation => '/request/uri/path',
-          keywordLocation => jsonp(qw(/paths /foo get parameters 0 required)),
-          absoluteKeywordLocation => $doc_uri->clone->fragment(jsonp(qw(/paths /foo get parameters 0 required)))->to_string,
-          error => 'missing path parameter: foo_id',
+          keywordLocation => jsonp(qw(/paths /foo parameters 0 $ref required)),
+          absoluteKeywordLocation => $doc_uri->clone->fragment('/components/parameters/foo_id/required')->to_string,
+          error => 'missing path capture value (incorrect path template "/foo"?): foo_id',
         },
       ],
     },
@@ -334,9 +338,13 @@ YAML
     openapi_uri => $doc_uri,
     openapi_schema => do {
       decode_yaml(OPENAPI_PREAMBLE.<<'YAML');
+components:
+  pathItems:
+    foo:
+      get: {}
 paths:
   /foo/{foo_id}:
-    get: {}
+    $ref: '#/components/pathItems/foo'
 YAML
     },
   );
@@ -348,8 +356,8 @@ YAML
       errors => [
         {
           instanceLocation => '/request/uri/path/foo_id',
-          keywordLocation => jsonp(qw(/paths /foo/{foo_id})),
-          absoluteKeywordLocation => $doc_uri->clone->fragment(jsonp(qw(/paths /foo/{foo_id})))->to_string,
+          keywordLocation => jsonp(qw(/paths /foo/{foo_id} $ref)),
+          absoluteKeywordLocation => $doc_uri->clone->fragment('/components/pathItems/foo')->to_string,
           error => 'missing path parameter specification for "foo_id"',
         },
       ],
