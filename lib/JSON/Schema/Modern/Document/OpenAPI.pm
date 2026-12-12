@@ -269,7 +269,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
   # evaluate the document against its metaschema to find any errors, to identify all schema
   # resources within to add to the global resource index, and to extract all operationIds
-  my (@json_schema_paths, @operation_id_paths, %adjacent_path_item_refs, @server_paths, @security_requirements, %tag_operation_paths, @link_operation_paths, @bad_3_0_paths, @references, @encodings);
+  my (@json_schema_paths, @operation_id_paths, %adjacent_path_item_refs, %duplicate_parameters, @server_paths, @security_requirements, %tag_operation_paths, @link_operation_paths, @bad_3_0_paths, @references, @encodings);
   my $result = $evaluator->evaluate(
     $schema, $self->metaschema_uri,
     {
@@ -354,6 +354,20 @@ sub traverse ($self, $evaluator, $config_override = {}) {
             { use autovivification 'store';
               push $tag_operation_paths{$_}->@*, $state->{data_path}
                 foreach ($data->{tags}//[])->@*;
+            }
+          }
+
+          if ((($entity//'') eq 'path-item' or ($entity//'') eq 'operation')
+              and exists $data->{parameters} and ref $data->{parameters} eq 'ARRAY') {
+            my %seen;
+            foreach my $idx (0.. $data->{parameters}->$#*) {
+              my $parameter = $data->{parameters}[$idx];
+              next if exists $parameter->{'$ref'};
+              my $name = $parameter->{in} eq 'header' ? fc $parameter->{name} : $parameter->{name};
+              use autovivification 'store';
+              push $duplicate_parameters{$state->{data_path}.'/parameters/'.$idx}->@*,
+                  +{ in => $parameter->{in}, name => $name }
+                if $seen{$parameter->{in}}->{$name}++;
             }
           }
 
@@ -540,6 +554,12 @@ sub traverse ($self, $evaluator, $config_override = {}) {
   foreach my $path_item (sort keys %adjacent_path_item_refs) {
     ()= E({ %$state, keyword_path => $path_item },
       'invalid keywords used adjacent to $ref in a path-item: %s', $adjacent_path_item_refs{$path_item});
+  }
+
+  foreach my $parameters_path (sort keys %duplicate_parameters) {
+    ()= E({ %$state, keyword_path => $parameters_path },
+        'duplicate %s parameters found with name "%s"', $_->{in}, $_->{in} eq 'header' ? ucfirst $_->{name} : $_->{name})
+      foreach $duplicate_parameters{$parameters_path}->@*;
   }
 
   my (%seen_url, %seen_name); # indexed by servers object

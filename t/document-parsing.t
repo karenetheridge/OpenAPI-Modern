@@ -339,6 +339,47 @@ YAML
     ],
     'mismatched paths and path parameters are detected, when $refs are not involved',
   );
+
+
+  $doc = JSON::Schema::Modern::Document::OpenAPI->new(
+    canonical_uri => 'http://localhost:1234/api',
+    schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
+paths:
+  /a:
+    parameters:
+      - name: x
+        in: query
+        schema: {}
+      - name: x       # duplicate query
+        in: query
+        schema: {}
+      - name: X       # not a duplicate query
+        in: query
+        schema: {}
+      - name: FOO
+        in: header
+        schema: {}
+      - name: foo      # duplicate header
+        in: header
+        schema: {}
+YAML
+
+  is_equal(
+    [ map $_->TO_JSON, $doc->errors ],
+    [
+      {
+        keywordLocation => jsonp(qw(/paths /a parameters 1)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a/parameters/1')->to_string,
+        error => 'duplicate query parameters found with name "x"',
+      },
+      {
+        keywordLocation => jsonp(qw(/paths /a parameters 4)),
+        absoluteKeywordLocation => Mojo::URL->new('http://localhost:1234/api#/paths/~1a/parameters/4')->to_string,
+        error => 'duplicate header parameters found with name "Foo"',
+      },
+    ],
+    'duplicate parameters are reported when adjacent',
+  );
 };
 
 subtest 'extract operationIds and identify duplicates' => sub {

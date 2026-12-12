@@ -212,7 +212,11 @@ sub validate_request ($self, $request, $options = {}) {
 
         # v3.2.0 §4.10.1:"The list MUST NOT include duplicated parameters. A unique parameter is
         # defined by a combination of a name and location."
-        abort($state, 'duplicate %s parameter "%s"', $param_obj->{in}, $param_obj->{name})
+        # We also check for this at document parse time in the simple case; as the path-item can
+        # also be reached via a $ref and the referencing path could be from another document, these
+        # are unknowable until runtime.
+        abort($state, 'duplicate %s parameter "%s"',
+            $param_obj->{in}, $param_obj->{in} eq 'header' ? ucfirst $fc_name : $param_obj->{name})
           if (($request_parameters_processed->{$param_obj->{in}}//{})->{$fc_name} // '') eq $section;
 
         ++$seen_q{$param_obj->{in}};

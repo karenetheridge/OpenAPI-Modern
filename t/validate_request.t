@@ -2890,7 +2890,6 @@ YAML
 };
 
 subtest $::TYPE.': document errors' => sub {
-  my $request = request('GET', 'http://example.com/foo?alpha=1');
   my $openapi = OpenAPI::Modern->new(
     openapi_uri => $doc_uri,
     openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
@@ -2899,65 +2898,66 @@ components:
     alpha:
       name: alpha
       in: query
-      required: true
+      schema: {}
+    Alpha:
+      name: Alpha
+      in: query
+      schema: {}
+    beta:
+      name: beta
+      in: header
+      schema: {}
+    BETA:
+      name: BETA
+      in: header
       schema: {}
 paths:
   /foo:
     parameters:
     - $ref: '#/components/parameters/alpha'
-    - $ref: '#/components/parameters/alpha'
+    - $ref: '#/components/parameters/Alpha'
+    - $ref: '#/components/parameters/beta'
+    - $ref: '#/components/parameters/BETA'
     get: {}
-YAML
-
-  is_equal(
-    $openapi->validate_request($request)->TO_JSON,
-    {
-      valid => false,
-      errors => [
-        {
-          instanceLocation => '/request',
-          keywordLocation => jsonp(qw(/paths /foo parameters 1 $ref)),
-          absoluteKeywordLocation => $doc_uri.'#/components/parameters/alpha',
-          error => 'duplicate query parameter "alpha"',
-        },
-      ],
-    },
-    'duplicate query parameters in path-item section',
-  );
-
-
-  $openapi = OpenAPI::Modern->new(
-    openapi_uri => $doc_uri,
-    openapi_schema => decode_yaml(OPENAPI_PREAMBLE.<<'YAML'));
-components:
-  parameters:
-    alpha:
-      name: alpha
-      in: query
-      required: true
-      schema: {}
-paths:
-  /foo:
+  /bar:
     get:
       parameters:
       - $ref: '#/components/parameters/alpha'
-      - $ref: '#/components/parameters/alpha'
+      - $ref: '#/components/parameters/Alpha'
+      - $ref: '#/components/parameters/beta'
+      - $ref: '#/components/parameters/BETA'
 YAML
 
   is_equal(
-    $openapi->validate_request($request)->TO_JSON,
+    $openapi->validate_request(request('GET', 'http://example.com/foo?alpha=1', [ BeTa => '1' ]))->TO_JSON,
     {
       valid => false,
       errors => [
         {
           instanceLocation => '/request',
-          keywordLocation => jsonp(qw(/paths /foo get parameters 1 $ref)),
-          absoluteKeywordLocation => $doc_uri.'#/components/parameters/alpha',
-          error => 'duplicate query parameter "alpha"',
+          keywordLocation => jsonp(qw(/paths /foo parameters 3 $ref)),
+          absoluteKeywordLocation => $doc_uri.'#/components/parameters/BETA',
+          error => 'duplicate header parameter "Beta"',
         },
       ],
     },
-    'duplicate query parameters in operation section',
+    'duplicate header parameters in path-item section',
+  );
+
+  is_equal(
+    $openapi->validate_request(request('GET', 'http://example.com/bar?alpha=1', [ Beta => '1' ]))->TO_JSON,
+    {
+      valid => false,
+      errors => [
+        {
+          instanceLocation => '/request',
+          keywordLocation => jsonp(qw(/paths /bar get parameters 3 $ref)),
+          absoluteKeywordLocation => $doc_uri.'#/components/parameters/BETA',
+          error => 'duplicate header parameter "Beta"',
+        },
+      ],
+    },
+    'duplicate header parameters in operation section',
   );
 
 
@@ -2976,7 +2976,7 @@ paths:
 YAML
 
   # bypass auto-initialization of Content-Length, Content-Type
-  $request = request('POST', 'http://example.com/foo', [ 'Content-Length' => 1 ], '!');
+  my $request = request('POST', 'http://example.com/foo', [ 'Content-Length' => 1 ], '!');
   is_equal(
     $openapi->validate_request($request)->TO_JSON,
     {
