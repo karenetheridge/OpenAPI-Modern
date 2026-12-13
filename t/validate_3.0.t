@@ -149,6 +149,8 @@ components:
             format: binary
 YAML
 
+  is_equal([ $doc_3_0->errors ], [], 'no errors in the original 3.0 document');
+
   like(
     dies { $doc_3_0->upgrade('3.1.foo') },
     qr/^new openapi version must be a dotted tuple or triple/,
@@ -205,7 +207,7 @@ YAML
   );
 
   my $doc_3_1 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_1);
-  is_equal([ $doc_3_1->errors ], [], 'no errors in the converted 3.1 document');
+  is_equal([ $doc_3_1->errors ], [], 'no errors in the converted 3.0->3.1 document');
 
   bail_if_not_passing;
 
@@ -226,11 +228,17 @@ YAML
     'upgrade to from 3.0 to 3.2',
   );
 
+  my $doc_3_2 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_2);
+  is_equal([ $doc_3_2->errors ], [], 'no errors in the converted 3.0->3.2 document');
+
   is_equal(
-    $doc_3_1->upgrade('3.2'),
+    $schema_3_2 = $doc_3_1->upgrade('3.2'),
     $expected_schema_3_2,
     'upgrade to from 3.1 to 3.2',
   );
+
+  $doc_3_2 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_2);
+  is_equal([ $doc_3_2->errors ], [], 'no errors in the converted 3.1->3.2 document');
 };
 
 subtest 'proof of concept for a null definition in 3.0' => sub {
