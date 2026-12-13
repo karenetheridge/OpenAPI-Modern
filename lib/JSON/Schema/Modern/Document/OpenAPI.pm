@@ -807,10 +807,23 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
   }
 
   if ($to_oas_version ge '3.2') {
-    foreach my $schema_path ($self->get_entity_locations('response')) {
-      my $subschema = $new_doc->get($schema_path);
-      delete $subschema->{description}
-        if exists $subschema->{description} and $subschema->{description} eq '';
+    foreach my $response_path (sort $self->get_entity_locations('response')) {
+      my $response = $new_doc->get($response_path);
+      delete $response->{description}
+        if exists $response->{description} and $response->{description} eq '';
+
+      # remove responses => { default => {} } when it is the only response
+      # we could also remove all empty responses for other response codes, and then remove 'default'
+      # as well, but they may be left intentionally as a placeholder
+      my @path = unjsonp($response_path);
+      if ($path[-1] eq 'default' and not keys %$response
+          and ($self->get_entity_at_location(jsonp(@path[0..$#path-2]))//'') eq 'operation') {
+        my $responses = $new_doc->get(jsonp(@path[0..$#path-1]));
+        if (keys %$responses == 1) {
+          my $operation = $new_doc->get(jsonp(@path[0..$#path-2]));
+          delete $operation->{responses};
+        }
+      }
     }
   }
 

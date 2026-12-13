@@ -120,7 +120,7 @@ info:
 paths: {}   # only required in 3.0
 components:
   schemas:
-    OAS_3.0_schema:
+    my_schema:
       anyOf:
         - minimum: 1
           maximum: 2
@@ -181,7 +181,7 @@ info:
   version: 1.2.3
 components:
   schemas:
-    OAS_3.0_schema:
+    my_schema:
       anyOf:
         - exclusiveMinimum: 1
           exclusiveMaximum: 2
@@ -239,6 +239,56 @@ YAML
 
   $doc_3_2 = JSON::Schema::Modern::Document::OpenAPI->new(schema => $schema_3_2);
   is_equal([ $doc_3_2->errors ], [], 'no errors in the converted 3.1->3.2 document');
+
+
+  $doc_3_0 = JSON::Schema::Modern::Document::OpenAPI->new(schema => decode_yaml(<<'YAML'));
+---
+openapi: 3.0.3
+info:
+  title: Test API
+  version: 1.2.3
+components:
+  responses:
+    default:              # this MUST NOT be removed
+      description: ''
+paths:
+  /foo:
+    get:
+      responses:          # this should be removed
+        default:
+          description: ''
+  /bar:
+    post:
+      responses:          # this could be removed, but we'll leave it
+        default:
+          description: ''
+        '2XX':
+          description: ''
+YAML
+
+  is_equal([ $doc_3_0->errors ], [], 'no errors in the original 3.0 document');
+
+  is_equal(
+    $schema_3_2 = $doc_3_0->upgrade('3.2'),
+    decode_yaml(<<'YAML'),
+openapi: 3.2.1
+info:
+  title: Test API
+  version: 1.2.3
+components:
+  responses:
+    default: {}
+paths:
+  /foo:
+    get: {}
+  /bar:
+    post:
+      responses:
+        default: {}
+        '2XX': {}
+YAML
+    'upgrading "responses" to from 3.0 to 3.2 removes all unnecessary fields',
+  );
 };
 
 subtest 'proof of concept for a null definition in 3.0' => sub {
