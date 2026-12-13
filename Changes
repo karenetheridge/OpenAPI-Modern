@@ -1,6 +1,6 @@
 Revision history for OpenAPI-Modern
 
-{{$NEXT}}
+0.154     2026-12-13 20:10:08Z
           - add --version option to openapi-validate
           - improved syntax checking of documents:
             - now properly extracting "servers" and "security-requirement"
