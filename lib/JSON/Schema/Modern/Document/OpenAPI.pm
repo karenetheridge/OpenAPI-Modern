@@ -743,7 +743,9 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
 
   ($to_version) = grep /^$to_version\./, SUPPORTED_OAD_VERSIONS->@* if $to_version =~  /^(3\.\d+)\z/a;
 
-  my $schema = $self->schema;
+  # make sure we do not alter our current document!
+  my $new_doc = Mojo::JSON::Pointer->new(clone $self->schema);
+  my $schema = $new_doc->data;
 
   my $from_version = $schema->{openapi};
   return $schema if $from_version eq $to_version;
@@ -763,18 +765,18 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
 
       # convert {"schema": {"type": "string", "format": "binary"}} to {}
       if ($media_type eq 'application/octet-stream') {
-        my $media_type_obj = $self->get($media_type_path);
+        my $media_type_obj = $new_doc->get($media_type_path);
         my $schema = $media_type_obj->{schema};
         if ($schema and keys %$schema == 2
             and ($schema->{type}//'') eq 'string' and ($schema->{format}//'') eq 'binary') {
           delete $media_type_obj->{schema};
-          delete $self->_entities->{$media_type_path.'/schema'};
         }
       }
     }
 
     foreach my $schema_path ($self->get_entity_locations('schema')) {
-      my $subschema = $self->get($schema_path);
+      my $subschema = $new_doc->get($schema_path);
+      next if ref $subschema ne 'HASH';
 
       if (exists $subschema->{nullable}) {
         $subschema->{type} = [ $subschema->{type}, 'null' ]
@@ -804,7 +806,7 @@ sub upgrade ($self, $to_version = SUPPORTED_OAD_VERSIONS->[-1]) {
 
   if ($to_oas_version ge '3.2') {
     foreach my $schema_path ($self->get_entity_locations('response')) {
-      my $subschema = $self->get($schema_path);
+      my $subschema = $new_doc->get($schema_path);
       delete $subschema->{description}
         if exists $subschema->{description} and $subschema->{description} eq '';
     }
