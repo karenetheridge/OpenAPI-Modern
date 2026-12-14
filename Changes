@@ -1,6 +1,6 @@
 Revision history for OpenAPI-Modern
 
-{{$NEXT}}
+0.155     2026-12-14 01:10:07Z
           - fix a syntax issue seen on older perls
 
 0.154     2026-12-13 20:10:08Z
