@@ -1,6 +1,7 @@
 Revision history for OpenAPI-Modern
 
 {{$NEXT}}
+          - fix a syntax issue seen on older perls
 
 0.154     2026-12-13 20:10:08Z
           - add --version option to openapi-validate
