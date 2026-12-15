@@ -15,7 +15,6 @@ use experimental 'signatures';
 use if "$]" < 5.026, experimental => 'lexical_subs';
 no autovivification warn => qw(fetch store exists delete);
 use if "$]" >= 5.022, experimental => 're_strict';
-use if "$]" < 5.031009, 'indirect'; # do not copy elsewhere
 no if "$]" >= 5.031009, feature => 'indirect';
 no if "$]" >= 5.033001, feature => 'multidimensional';
 no if "$]" >= 5.033006, feature => 'bareword_filehandles';
