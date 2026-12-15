@@ -1,5 +1,7 @@
 Revision history for OpenAPI-Modern
 
+{{$NEXT}}
+
 0.156     2026-12-15 17:19:29Z
           - improved syntax checking of the "discriminator", "examples",
             "externalDocs" and "xml" keywords
