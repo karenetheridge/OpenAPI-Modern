@@ -482,9 +482,8 @@ sub traverse ($self, $evaluator, $config_override = {}) {
 
       # first, look in the path-item parameters
       next if any {
-        exists $_->{'$ref'}
-          or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
-      } ($schema->{paths}{$path}{parameters}//[])->@*;
+          exists $_->{'$ref'} or $_->{name} eq $name and $_->{in} eq 'path'
+        } ($schema->{paths}{$path}{parameters}//[])->@*;
 
       # now check for the path parameter in every operation
       foreach my $method (qw(get put post delete options head patch trace query)) {
@@ -493,9 +492,8 @@ sub traverse ($self, $evaluator, $config_override = {}) {
             'missing path parameter for template variable "%s"', $name)
         if exists $schema->{paths}{$path}{$method}
           and not any {
-            exists $_->{'$ref'}
-              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
-          } ($schema->{paths}{$path}{$method}{parameters}//[])->@*;
+              exists $_->{'$ref'} or $_->{name} eq $name and $_->{in} eq 'path'
+            } ($schema->{paths}{$path}{$method}{parameters}//[])->@*;
       }
 
       foreach my $method (keys(($schema->{paths}{$path}{additionalOperations}//{})->%*)) {
@@ -503,8 +501,7 @@ sub traverse ($self, $evaluator, $config_override = {}) {
               exists $schema->{paths}{$path}{parameters} ? 'parameters' : ()) },
             'missing path parameter for template variable "%s"', $name)
         if not any {
-            exists $_->{'$ref'}
-              or exists $_->{name} and exists $_->{in} and $_->{name} eq $name and $_->{in} eq 'path'
+            exists $_->{'$ref'} or $_->{name} eq $name and $_->{in} eq 'path'
           } ($schema->{paths}{$path}{additionalOperations}{$method}{parameters}//[])->@*;
       }
     }
