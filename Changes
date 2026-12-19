@@ -3,6 +3,8 @@ Revision history for OpenAPI-Modern
 {{$NEXT}}
           - now reporting paths that contain improperly percent-encoded
             characters, which will never match against a normalized URI
+          - now normalizing all characters in the request URI before
+            attempting to match it against /paths entries
 
 0.156     2026-12-15 17:19:29Z
           - improved syntax checking of the "discriminator", "examples",
