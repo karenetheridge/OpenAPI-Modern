@@ -1,5 +1,7 @@
 Revision history for OpenAPI-Modern
 
+{{$NEXT}}
+
 0.157     2026-12-20 20:37:21Z
           - now reporting paths that contain improperly percent-encoded
             characters, which will never match against a normalized URI
